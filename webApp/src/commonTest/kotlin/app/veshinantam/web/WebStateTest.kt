@@ -181,9 +181,11 @@ class WebStateTest {
             ),
             tasks = listOf(
                 StoredTask("before", "active", "Before", "לפני", "2026-09-13", "LEARNING"),
+                StoredTask("old-review", "active", "Past review", "", "2026-08-01", "CHAZARAH"),
+                StoredTask("old-completed", "active", "Completed", "", "2026-09-13", "LEARNING", completed = true),
                 StoredTask("review", "active", "Peah 2:1–2", "פאה ב׳:א׳–ב׳", today, "CHAZARAH", completed = true),
                 StoredTask("learning", "active", "Peah 2:3–4", "פאה ב׳:ג׳–ד׳", today, "LEARNING"),
-                StoredTask("paused-task", "paused", "Hidden", "מוסתר", today, "LEARNING"),
+                StoredTask("paused-task", "paused", "Hidden", "מוסתר", "2026-09-13", "LEARNING"),
                 StoredTask("archived-task", "archived", "Hidden", "מוסתר", today, "LEARNING"),
                 StoredTask("last", "active", "Peah 3:1–2", "פאה ג׳:א׳–ב׳", "2026-09-20", "LEARNING"),
                 StoredTask("after", "active", "After", "אחרי", "2026-09-21", "LEARNING"),
@@ -194,12 +196,13 @@ class WebStateTest {
         val printable = buildPrintableSchedule(state, today, 7)
 
         assertEquals("2026-09-20", printable.endDate)
-        assertEquals(listOf("review", "learning", "last"), printable.rows.map { row ->
+        assertEquals(listOf("old-review", "before", "review", "learning", "last"), printable.rows.map { row ->
             state.tasks.single { it.dueDate == row.date && it.referenceEnglish in row.reference }.id
         })
         assertEquals("Mishnah Yomis", printable.rows.first().scheduleName)
-        assertEquals("Peah 2:1–2 · פאה ב׳:א׳–ב׳", printable.rows.first().reference)
-        assertEquals(listOf(true, false, false), printable.rows.map { it.completed })
+        assertEquals(listOf("Overdue Chazarah", "Overdue Learning"), printable.rows.take(2).map { it.taskType })
+        assertEquals("Peah 2:1–2 · פאה ב׳:א׳–ב׳", printable.rows[2].reference)
+        assertEquals(listOf(false, false, true, false, false), printable.rows.map { it.completed })
     }
 
     @Test

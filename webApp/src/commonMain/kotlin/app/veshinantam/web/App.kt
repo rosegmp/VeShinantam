@@ -1028,8 +1028,8 @@ private fun PrintableScheduleDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    if (hebrew) "הדפסת משימות הלימוד והחזרה הפעילות מהיום, עם תיבת סימון לכל משימה."
-                    else "Print active learning and chazarah tasks beginning today, with one checkbox for every task.",
+                    if (hebrew) "הדפסת משימות הלימוד והחזרה הקרובות ובאיחור מסדרים פעילים, עם תיבת סימון לכל משימה."
+                    else "Print upcoming and overdue learning and chazarah tasks from active schedules, with a checkbox for each task.",
                     color = MutedInk,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
