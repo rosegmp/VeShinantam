@@ -3,6 +3,7 @@ package app.veshinantam.data
 import app.veshinantam.data.local.ScheduleDao
 import app.veshinantam.data.local.ScheduleEntity
 import app.veshinantam.data.local.TaskEntity
+import app.veshinantam.data.local.repairOraysaReviews
 import app.veshinantam.domain.model.ChazarahPattern
 import app.veshinantam.domain.model.MaterialType
 import app.veshinantam.domain.model.MissedWorkBehavior
@@ -90,7 +91,7 @@ class ScheduleRepositoryTest {
         )
         val schedule = scheduleEntity().copy(kind = ScheduleKind.PRESET, presetId = "oraysa",
             sourceType = "PRESET:2026.09.24-14", materialType = MaterialType.AMUD,
-            dailyQuantity = 1, chazarahDayOffsets = "", officialOraysaChazarah = true)
+            dailyQuantity = 1, chazarahDayOffsets = "1,7", officialOraysaChazarah = true)
         val history = task("history", "learning:history", TaskType.LEARNING, today.minusDays(1))
             .copy(labelEnglish = "Yevamos 119a")
         val future = listOf(
@@ -110,6 +111,13 @@ class ScheduleRepositoryTest {
         assertEquals("Kesubos 2a", refresh.previousReference)
         assertEquals("Kiddushin 2a", refresh.updatedReference)
         assertEquals("PRESET:2026.10.21-15", refresh.edit.schedule.sourceType)
+        val reviews = refresh.edit.replacementTasks.filter { it.type == TaskType.CHAZARAH }
+        assertEquals(5, reviews.count { it.reviewIdentity == "oraysa:daily" })
+        assertEquals(0, reviews.count { it.reviewIdentity == "day:1" })
+        assertEquals(5, reviews.count { it.reviewIdentity == "day:7" })
+        assertEquals(LocalDate.of(2026, 11, 2), reviews.single {
+            it.reviewIdentity == "day:7" && it.originalLearningDate == today
+        }.plannedDate)
         assertEquals(listOf("Yevamot 119b", "Yevamot 120a", "Kiddushin 2a", "Kiddushin 2b", "Ketubot 2a"),
             refresh.edit.replacementTasks.filter { it.type == TaskType.LEARNING }.map { it.labelEnglish })
         assertEquals(true, refresh.edit.replacementTasks.any { it.type == TaskType.CHAZARAH &&
@@ -119,6 +127,20 @@ class ScheduleRepositoryTest {
                 if (index == 0) task.copy(completedAt = Instant.parse("2026-10-21T10:00:00Z")) else task
             }, emptySet(), program, today, "2026.10.21-15")
         }
+    }
+
+    @Test
+    fun `saved Oraysa reviews merge the completed one day interval into its official review`() {
+        val schedule = scheduleEntity().copy(presetId = "oraysa", officialOraysaChazarah = true)
+        val date = LocalDate.of(2026, 9, 8)
+        val interval = task("extra", "review:one:day:1", TaskType.CHAZARAH, date, Instant.parse("2026-09-08T11:00:00Z"))
+        val official = interval.copy(id = "official", reviewIdentity = "oraysa:daily",
+            completedAt = null, completionLocalDate = null, completionZoneId = null)
+        val later = interval.copy(id = "later", stableKey = "review:one:day:7", plannedDate = date.plusDays(7), reviewIdentity = "day:7")
+        val other = interval.copy(id = "other", scheduleId = "other")
+        val repaired = listOf(interval, later, official, other).repairOraysaReviews(listOf(schedule))
+        assertEquals(listOf(later, interval.copy(id = "official", reviewIdentity = "oraysa:daily"), other), repaired)
+        assertEquals(repaired, repaired.repairOraysaReviews(listOf(schedule)))
     }
 
     @Test

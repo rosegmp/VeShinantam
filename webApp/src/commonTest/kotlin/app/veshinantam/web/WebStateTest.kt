@@ -22,7 +22,7 @@ class WebStateTest {
                 .map { app.veshinantam.shared.preset.UnitReference(it, it) }, currentIndex = 1,
         )
         val schedule = StoredSchedule("plan", "Oraysa", "AMUD", 1,
-            chazarahOffsets = emptyList(), presetId = "oraysa", sourceType = "PRESET:2026.09.24-14",
+            chazarahOffsets = listOf(1, 7), presetId = "oraysa", sourceType = "PRESET:2026.09.24-14",
             materialType = "AMUD", officialOraysaChazarah = true)
         val history = StoredTask("past", "plan", "Yevamos 119a", "Yevamos 119a", "2026-10-20", "LEARNING")
         val future = listOf(
@@ -40,6 +40,13 @@ class WebStateTest {
         assertEquals("Kesubos 2a", preview.previousReference)
         assertEquals("Kiddushin 2a", preview.updatedReference)
         assertEquals("PRESET:2026.10.21-15", preview.state.schedules.single().sourceType)
+        val reviews = preview.state.tasks.filter { it.type == "CHAZARAH" }
+        assertEquals(4, reviews.count { it.reviewIdentity == "oraysa:daily" })
+        assertEquals(0, reviews.count { it.reviewIdentity == "day:1" })
+        assertEquals(4, reviews.count { it.reviewIdentity == "day:7" })
+        assertEquals("2026-10-29", reviews.single {
+            it.reviewIdentity == "day:7" && it.originalLearningDate == refreshDate
+        }.dueDate)
         assertTrue(preview.state.tasks.any { it.id == "past" })
         assertTrue(preview.state.tasks.none { it.id == "one" || it.id == "two" || it.id == "three" || it.id == "review" })
         assertEquals(listOf("Yevamot 119b", "Yevamot 120a", "Kiddushin 2a", "Ketubot 2a"),
@@ -49,6 +56,32 @@ class WebStateTest {
                 if (it.id == "one") it.copy(completed = true) else it
             }), "plan", refreshDate, now, program, "2026.10.21-15")
         }
+    }
+
+    @Test
+    fun savedOraysaReviewsMergeOnlyMatchingDailyPairsAndKeepCompletions() {
+        val schedule = StoredSchedule("plan", "Oraysa", "AMUD", 1, presetId = "oraysa", officialOraysaChazarah = true)
+        val official = StoredTask("daily", "plan", "Kiddushin 2a", "", today, "CHAZARAH",
+            originalLearningDate = "2026-09-13", reviewIdentity = "oraysa:daily", revision = 5)
+        val extra = official.copy(id = "extra", reviewIdentity = "day:1", completed = true,
+            completedAt = now, completionLocalDate = today, completionZoneId = "UTC", revision = 7)
+        val otherReviews = listOf(
+            extra.copy(id = "another-schedule", scheduleId = "other"),
+            extra.copy(id = "another-date", dueDate = "2026-09-15"),
+            extra.copy(id = "another-unit", referenceEnglish = "Kiddushin 2b"),
+            extra.copy(id = "weekly", reviewIdentity = "weekend:weekly:friday"),
+            extra.copy(id = "later", reviewIdentity = "day:7"),
+        )
+        val state = WebAppState(schedules = listOf(schedule, schedule.copy(id = "other")),
+            tasks = listOf(extra, official) + otherReviews)
+        val repaired = state.repairOraysaReviews()
+        assertEquals(listOf(official.copy(completed = true, completedAt = now, completionLocalDate = today,
+            completionZoneId = "UTC")) + otherReviews, repaired.tasks)
+        assertTrue(repaired.repairOraysaReviews() === repaired)
+        val bothDone = state.copy(tasks = listOf(official.copy(completed = true, completedAt = "earlier"), extra))
+        assertEquals(bothDone.tasks.first(), bothDone.repairOraysaReviews().tasks.single())
+        val neitherDone = state.copy(tasks = listOf(official, official.copy(id = "extra", reviewIdentity = "day:1")))
+        assertEquals(listOf(official), neitherDone.repairOraysaReviews().tasks)
     }
 
     @Test

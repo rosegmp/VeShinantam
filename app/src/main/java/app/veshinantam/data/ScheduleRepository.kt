@@ -24,6 +24,7 @@ import app.veshinantam.domain.material.MonthlyTehillim
 import app.veshinantam.domain.scheduling.ScheduleEngine
 import app.veshinantam.domain.scheduling.LearningPlacement
 import app.veshinantam.domain.scheduling.LearningRollover
+import app.veshinantam.shared.reviewInterval
 import app.veshinantam.shared.text.SefariaReferenceMapper
 import app.veshinantam.shared.text.SefariaTextLookup
 import kotlinx.coroutines.flow.Flow
@@ -444,7 +445,7 @@ class ScheduleRepository(
         val removedIds = (futureLearning + reviewsToReplace).mapTo(mutableSetOf()) { it.id }
         val usedKeys = tasks.filter { it.id !in removedIds }.mapTo(mutableSetOf()) { it.stableKey }
         val replacements = (learning + daily + weekend + additional).distinctBy {
-            listOf(it.type, it.originalLearningDate, it.plannedDate, it.material.label.english, it.material.label.hebrew, it.reviewIdentity)
+            listOf(it.type, it.originalLearningDate, it.plannedDate, it.material.label.english, it.material.label.hebrew, it.reviewIdentity.reviewInterval())
         }.map { planned ->
             var key = planned.stableKey
             if (!usedKeys.add(key)) {

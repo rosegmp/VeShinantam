@@ -161,7 +161,8 @@ interface ScheduleDao {
         FROM tasks
         INNER JOIN schedules ON schedules.id = tasks.scheduleId
         WHERE schedules.state = 'ACTIVE'
-          AND tasks.plannedDate BETWEEN :fromDate AND :toDate
+          AND tasks.plannedDate <= :toDate
+          AND (tasks.plannedDate >= :fromDate OR tasks.completedAt IS NULL)
         ORDER BY tasks.plannedDate, schedules.createdAt, tasks.type, tasks.stableKey
         """,
     )
@@ -270,6 +271,32 @@ interface ScheduleDao {
 
     @Query("DELETE FROM tasks WHERE id IN (:taskIds)")
     suspend fun deleteTasks(taskIds: List<String>)
+
+    @Query("""
+        SELECT tasks.* FROM tasks INNER JOIN schedules ON tasks.scheduleId = schedules.id
+        WHERE schedules.presetId = 'oraysa' AND tasks.type = 'CHAZARAH'
+          AND tasks.reviewIdentity IN ('oraysa:daily', 'day:1')
+    """)
+    suspend fun getOraysaDailyReviews(): List<TaskEntity>
+
+    @Query("DELETE FROM sync_outbox WHERE entityType = 'TASK' AND entityId IN (:taskIds)")
+    suspend fun deletePendingTaskMutations(taskIds: List<String>)
+
+    @Transaction
+    suspend fun repairOraysaReviews(): Boolean {
+        val pairs = getOraysaDailyReviews().oraysaReviewPairs()
+        if (pairs.isEmpty()) return false
+        for ((official, interval) in pairs) {
+            if (official.completedAt == null && interval.completedAt != null) {
+                upsertSyncedTask(official.withReviewCompletion(interval))
+            }
+        }
+        pairs.map { it.second.id }.chunked(900).forEach { ids ->
+            deletePendingTaskMutations(ids)
+            deleteTasks(ids)
+        }
+        return true
+    }
 
     @Transaction
     suspend fun replaceFuturePlan(
@@ -409,6 +436,30 @@ interface ScheduleDao {
 
     @Upsert
     suspend fun upsertSyncedTask(value: TaskEntity)
+
+    @Query("""
+        SELECT tasks.* FROM tasks INNER JOIN schedules ON schedules.id = tasks.scheduleId
+        WHERE schedules.presetId = 'oraysa' AND tasks.scheduleId = :scheduleId
+          AND tasks.stableKey = :stableKey AND tasks.type = 'CHAZARAH'
+    """)
+    suspend fun getOraysaReviewByKey(scheduleId: String, stableKey: String): TaskEntity?
+
+    @Transaction
+    suspend fun importDailyReview(value: TaskEntity) {
+        // Older web refreshes gave both reviews the same key. Keep both IDs until the
+        // whole sync has arrived so a later completion or deletion is applied first.
+        val existing = getOraysaReviewByKey(value.scheduleId, value.stableKey)
+        if (existing != null && existing.id != value.id) {
+            val pair = listOf(existing, value).oraysaReviewPairs().singleOrNull()
+            if (pair != null) {
+                val (official, interval) = pair
+                upsertSyncedTask(interval.copy(stableKey = "${interval.stableKey}:duplicate:${interval.id}"))
+                if (official.id == value.id) upsertSyncedTask(official)
+                return
+            }
+        }
+        upsertSyncedTask(value)
+    }
 
     @Upsert
     suspend fun upsertSyncedExclusion(value: ScheduleExclusionEntity)

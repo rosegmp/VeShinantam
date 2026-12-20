@@ -307,7 +307,7 @@ fun WebApp(store: BrowserStore, cloudAccount: CloudAccount) {
 
     LaunchedEffect(todayIso) {
         val refreshed = refreshMonthlyTehillim(
-            appState, requireNotNull(IsoDate.parse(todayIso)),
+            appState.repairOraysaReviews(), requireNotNull(IsoDate.parse(todayIso)),
             { date -> store.hebrewCalendarPeriod(date, false) }, store.currentInstant(),
         )
         if (refreshed !== appState) {
@@ -762,7 +762,7 @@ fun WebApp(store: BrowserStore, cloudAccount: CloudAccount) {
                 )
             },
             confirmButton = {
-                Button(onClick = { update { restored }; pendingRestore = null }) {
+                Button(onClick = { update { restored.repairOraysaReviews() }; pendingRestore = null }) {
                     Text(if (hebrew) "שחזר גיבוי" else "Restore backup")
                 }
             },

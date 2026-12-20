@@ -293,7 +293,7 @@
     <string name="backup_failed">לא ניתן היה לשמור את הגיבוי. יש לבחור מיקום אחר ולנסות שוב.</string>
     <string name="restore_failed">לא ניתן היה לשחזר את הקובץ. ייתכן שהוא פגום, חסר או מגרסה חדשה יותר. לא נעשה שום שינוי.</string>
     <string name="printable_schedule">סדר להדפסה</string>
-    <string name="printable_schedule_explanation">יצירת קובץ PDF של משימות הלימוד והחזרה הפעילות מהיום, עם תיבת סימון לכל משימה.</string>
+    <string name="printable_schedule_explanation">יצירת קובץ PDF של משימות הלימוד והחזרה הקרובות ובאיחור מסדרים פעילים, עם תיבת סימון לכל משימה.</string>
     <string name="print_day_count">%1$d ימים</string>
     <string name="create_pdf">יצירת PDF</string>
     <string name="print_pdf_complete">קובץ ה־PDF נשמר: %1$d משימות ב־%2$d עמודים.</string>

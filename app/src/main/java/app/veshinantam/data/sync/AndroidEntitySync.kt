@@ -8,6 +8,7 @@ import app.veshinantam.data.local.SyncOutboxEntity
 import app.veshinantam.data.local.SyncShadowEntity
 import app.veshinantam.data.preset.PresetUpdateSettings
 import app.veshinantam.data.preset.PresetCatalogUpdateScheduler
+import app.veshinantam.domain.model.TaskType
 import app.veshinantam.localization.AppLanguage
 import app.veshinantam.localization.LanguageSettings
 import app.veshinantam.localization.PrimaryCalendar
@@ -296,9 +297,16 @@ internal class AndroidEntitySync(
             SyncEntityType.SCHEDULE -> dao.upsertSyncedSchedule(
                 CanonicalAndroidMapper.schedule(decode(CanonicalSchedule.serializer(), payload).copy(revision = record.revision)),
             )
-            SyncEntityType.TASK -> dao.upsertSyncedTask(
-                CanonicalAndroidMapper.task(decode(CanonicalTask.serializer(), payload).copy(revision = record.revision)),
-            )
+            SyncEntityType.TASK -> {
+                val task = CanonicalAndroidMapper.task(decode(CanonicalTask.serializer(), payload).copy(revision = record.revision))
+                if (task.type == TaskType.CHAZARAH &&
+                    (task.reviewIdentity == "oraysa:daily" || task.reviewIdentity == "day:1")
+                ) {
+                    dao.importDailyReview(task)
+                } else {
+                    dao.upsertSyncedTask(task)
+                }
+            }
             SyncEntityType.EXCLUSION -> dao.upsertSyncedExclusion(
                 CanonicalAndroidMapper.exclusion(decode(CanonicalExclusion.serializer(), payload).copy(revision = record.revision)),
             )

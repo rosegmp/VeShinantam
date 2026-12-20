@@ -3,6 +3,9 @@ package app.veshinantam.web
 import app.veshinantam.shared.LearningSchedule
 import app.veshinantam.shared.LearningTask
 import app.veshinantam.shared.LearningTaskType
+import app.veshinantam.shared.OraysaReviewKey
+import app.veshinantam.shared.findOraysaReviewPairs
+import app.veshinantam.shared.reviewInterval
 import app.veshinantam.shared.text.SefariaTextRequest
 import app.veshinantam.shared.IsoDate
 import app.veshinantam.shared.GregorianCalendar
@@ -190,6 +193,28 @@ sealed interface BackupImportResult {
     data object None : BackupImportResult
     data object Invalid : BackupImportResult
     data class Ready(val state: WebAppState) : BackupImportResult
+}
+
+fun WebAppState.repairOraysaReviews(): WebAppState {
+    val oraysa = schedules.filter { it.presetId == "oraysa" }.mapTo(mutableSetOf()) { it.id }
+    if (oraysa.isEmpty()) return this
+    val reviews = tasks.filter { it.scheduleId in oraysa && it.type == "CHAZARAH" }
+    val pairs = findOraysaReviewPairs(reviews, StoredTask::reviewIdentity) {
+        OraysaReviewKey(it.scheduleId, it.originalLearningDate, it.dueDate, it.referenceEnglish, it.referenceHebrew)
+    }
+    if (pairs.isEmpty()) return this
+    val duplicates = pairs.mapTo(mutableSetOf()) { it.second.id }
+    val updated = mutableMapOf<String, StoredTask>()
+    for ((official, interval) in pairs) {
+        if (!official.completed && interval.completed) {
+            updated[official.id] = official.copy(
+                completed = true, completedAt = interval.completedAt,
+                completionLocalDate = interval.completionLocalDate, completionZoneId = interval.completionZoneId,
+                updatedAt = interval.updatedAt,
+            )
+        }
+    }
+    return copy(tasks = tasks.mapNotNull { if (it.id in duplicates) null else updated[it.id] ?: it })
 }
 
 fun decodeImportedBackup(raw: String, now: String, today: String): WebAppState? {
@@ -1017,7 +1042,7 @@ fun previewPresetCatalogRefresh(
     val preserved = state.tasks.filterNot { it.id in removedIds }
     val preservedKeys = preserved.asSequence().filter { it.scheduleId == scheduleId }.mapTo(mutableSetOf()) { it.stableKey }
     val replacements = (learning + daily + weekend + additional).distinctBy {
-        listOf(it.type, it.originalLearningDate, it.plannedDate, it.material.labelEnglish, it.material.labelHebrew, it.reviewIdentity)
+        listOf(it.type, it.originalLearningDate, it.plannedDate, it.material.labelEnglish, it.material.labelHebrew, it.reviewIdentity.reviewInterval())
     }.mapIndexed { index, planned ->
         StoredTask(
             id = "$scheduleId-catalog-$revision-${planned.type.name.lowercase()}-${index + 1}",

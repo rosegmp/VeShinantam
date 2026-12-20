@@ -3,16 +3,20 @@ package app.veshinantam.data.local
 import android.app.Activity
 import android.app.Instrumentation
 import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.room.Room
 import app.veshinantam.data.CustomScheduleDraft
+import app.veshinantam.data.PresetScheduleDraft
 import app.veshinantam.data.ScheduleRepository
 import app.veshinantam.data.ScheduleUnitInput
 import app.veshinantam.data.backup.BackupJson
 import app.veshinantam.data.backup.BackupPayload
 import app.veshinantam.data.backup.BackupPreferences
+import app.veshinantam.data.pdf.PrintableScheduleService
 import app.veshinantam.data.sync.AndroidEntitySync
+import app.veshinantam.domain.material.PresetCatalog
 import app.veshinantam.domain.model.ChazarahPattern
 import app.veshinantam.domain.model.MaterialType
 import app.veshinantam.localization.AppLanguage
@@ -48,11 +52,13 @@ class MigrationTestInstrumentation : Instrumentation() {
         try {
             everyExportedSchemaMigratesToCurrentVersion()
             versionOneRowsSurviveWithSafeDefaults()
+            repairSavedOraysaReviews()
             endToEndScheduleTodayCompletionAndBackupSmoke()
             orphanedCloudChildrenDoNotBreakUploadConflicts()
             results.putString(
                 REPORT_KEY_STREAMRESULT,
                 "VeShinantam database migrations 1-8 passed.\n" +
+                    "VeShinantam saved Oraysa review repair passed.\n" +
                     "VeShinantam end-to-end schedule, Today, completion, and backup smoke passed.\n" +
                     "VeShinantam orphaned cloud child upload conflicts passed.\n",
             )
@@ -181,8 +187,22 @@ class MigrationTestInstrumentation : Instrumentation() {
             check(dao.getAllTasks().count { it.type.name == "LEARNING" } == 2)
             val todayTask = repository.observeTodayTasks(today).first().single { it.plannedDate == today }
             check(todayTask.completedAt == null)
+            val printDate = today.plusDays(1)
+            val printEnd = printDate.plusDays(6)
+            val printableBeforeCompletion = dao.getPrintableTasks(printDate, printEnd)
+            check(printableBeforeCompletion.first().taskId == todayTask.taskId)
+            check(printableBeforeCompletion.any { it.plannedDate == printDate })
+            val pdf = File.createTempFile("printable-schedule-", ".pdf", targetContext.cacheDir)
+            try {
+                val summary = PrintableScheduleService(targetContext, dao).write(Uri.fromFile(pdf), printDate, 7)
+                check(summary.taskCount == printableBeforeCompletion.size && summary.pageCount > 0 && pdf.length() > 0)
+            } finally {
+                pdf.delete()
+            }
 
             repository.setCompleted(todayTask.taskId, true)
+            val printableAfterCompletion = dao.getPrintableTasks(printDate, printEnd)
+            check(printableAfterCompletion == printableBeforeCompletion.drop(1))
             check(dao.getAllTasks().single { it.id == todayTask.taskId }.let {
                 it.completedAt == clock.instant() && it.completionLocalDate == today && it.completionZoneId == zone.id
             })
@@ -217,6 +237,37 @@ class MigrationTestInstrumentation : Instrumentation() {
             check(dao.getAllTasks() == payload.tasks)
             check(dao.getAllProgressGoals() == payload.goals)
             check(dataChangeCount == 5) { "Expected five repository change notifications, got $dataChangeCount." }
+        } finally {
+            database.close()
+        }
+    }
+
+    private fun repairSavedOraysaReviews() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(targetContext, VeShinantamDatabase::class.java).build()
+        try {
+            val dao = database.scheduleDao()
+            val program = PresetCatalog.programs.first { it.id == "oraysa" }
+            val plan = ScheduleRepository(dao).buildPresetPlan(
+                PresetScheduleDraft(
+                    program = program.copy(units = program.units.take(1), currentIndex = 0),
+                    startDate = LocalDate.parse("2026-09-06"),
+                    chazarahPattern = ChazarahPattern(listOf(1, 7), repeatsAnnually = false),
+                ),
+            )
+            val daily = plan.tasks.single { it.reviewIdentity == "oraysa:daily" }
+            val extra = daily.copy(id = "extra", reviewIdentity = "day:1",
+                completedAt = Instant.parse("2026-09-07T13:00:00Z"), completionLocalDate = daily.plannedDate,
+                completionZoneId = "America/New_York")
+            for (rows in listOf(listOf(daily, extra), listOf(extra, daily))) {
+                dao.replaceAllData(listOf(plan.schedule), emptyList(), plan.tasks - daily, emptyList())
+                rows.forEach { dao.importDailyReview(it) }
+                dao.upsertSyncOutbox(SyncOutboxEntity("TASK", extra.id, "pending", 0, "{}", false, "2026-09-07T13:00:00Z"))
+                check(dao.repairOraysaReviews())
+                check(!dao.repairOraysaReviews())
+                val expected = plan.tasks - daily + extra.copy(id = daily.id, reviewIdentity = daily.reviewIdentity)
+                check(dao.getAllTasks().toSet() == expected.toSet())
+                check(dao.getSyncOutbox().isEmpty())
+            }
         } finally {
             database.close()
         }

@@ -133,6 +133,9 @@ class SupabaseSyncService(
         if (captureDeviceChanges) {
             deviceSyncPreferences.edit().putLong(KEY_CAPTURED_CHANGE_VERSION, localChangeVersion).apply()
         }
+        if ((result.pulled > 0 || result.conflicts > 0) && dao.repairOraysaReviews()) {
+            scheduleAutomaticSync()
+        }
         WidgetUpdater.enqueueImmediate(appContext)
         preferences.edit()
             .remove(KEY_CONFLICT)

@@ -84,9 +84,10 @@ internal class SchedulePdfRenderer(
             drawText(context.getString(R.string.print_no_tasks), BODY_SIZE, MUTED, false, CONTENT_WIDTH)
         } else {
             tasks.groupBy { it.plannedDate }.forEach { (date, dayTasks) ->
-                ensureSpace(DATE_HEADER_HEIGHT + measureTaskHeight(dayTasks.first()))
+                val overdue = date.isBefore(startDate)
+                ensureSpace(DATE_HEADER_HEIGHT + taskRowHeight(taskLayout(dayTasks.first(), overdue)))
                 drawDateHeader(date)
-                dayTasks.forEach(::drawTask)
+                dayTasks.forEach { task -> drawTask(task, overdue) }
             }
         }
         finishPage()
@@ -140,9 +141,9 @@ internal class SchedulePdfRenderer(
         y += 4f
     }
 
-    private fun drawTask(task: TodayTaskRow) {
-        val layout = taskLayout(task)
-        val rowHeight = maxOf(ROW_HEIGHT, layout.height + 12f)
+    private fun drawTask(task: TodayTaskRow, overdue: Boolean) {
+        val layout = taskLayout(task, overdue)
+        val rowHeight = taskRowHeight(layout)
         ensureSpace(rowHeight)
         val boxLeft = if (isRtl) PAGE_WIDTH - RIGHT_MARGIN - CHECKBOX_SIZE else LEFT_MARGIN
         canvas.drawRect(boxLeft, y + 9f, boxLeft + CHECKBOX_SIZE, y + 9f + CHECKBOX_SIZE, Paint().apply {
@@ -174,11 +175,16 @@ internal class SchedulePdfRenderer(
         })
     }
 
-    private fun measureTaskHeight(task: TodayTaskRow): Float = maxOf(ROW_HEIGHT, taskLayout(task).height + 12f)
+    private fun taskRowHeight(layout: StaticLayout): Float = maxOf(ROW_HEIGHT, layout.height + 12f)
 
-    private fun taskLayout(task: TodayTaskRow): StaticLayout {
+    private fun taskLayout(task: TodayTaskRow, overdue: Boolean): StaticLayout {
         val scheduleName = PrintableScheduleRules.scheduleName(task, language)
-        val type = context.getString(if (task.type == TaskType.LEARNING) R.string.new_learning else R.string.chazarah)
+        val type = context.getString(
+            when (task.type) {
+                TaskType.LEARNING -> if (overdue) R.string.overdue_learning else R.string.new_learning
+                TaskType.CHAZARAH -> if (overdue) R.string.overdue_chazarah else R.string.chazarah
+            },
+        )
         val reference = SefarimDisplay.label(task.labelEnglish, task.labelHebrew, sefarimLanguage, language)
         val text = "$scheduleName - $type\n$reference"
         return StaticLayout.Builder.obtain(text, 0, text.length, textPaint(10.5f, TEXT, false), (CONTENT_WIDTH - CHECKBOX_SIZE - 10f).toInt())

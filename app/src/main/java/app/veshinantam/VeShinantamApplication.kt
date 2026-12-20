@@ -35,9 +35,10 @@ class VeShinantamApplication : Application() {
         ReminderScheduler.sync(this)
         applicationScope.launch {
             database.scheduleDao().deleteSchedule(LEGACY_DEBUG_SCHEDULE_ID)
+            val repaired = database.scheduleDao().repairOraysaReviews()
             scheduleRepository.rollOverMissedLearning(notifyDataChanged = false)
             WidgetUpdater.enqueueImmediate(this@VeShinantamApplication)
-            supabaseSyncService.scheduleAutomaticSync(localDataChanged = false)
+            supabaseSyncService.scheduleAutomaticSync(localDataChanged = repaired)
         }
     }
 

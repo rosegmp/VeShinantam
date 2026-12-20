@@ -9,6 +9,7 @@ import app.veshinantam.data.local.ScheduleDao
 import app.veshinantam.data.local.ScheduleEntity
 import app.veshinantam.data.local.ScheduleExclusionEntity
 import app.veshinantam.data.local.TaskEntity
+import app.veshinantam.data.local.repairOraysaReviews
 import app.veshinantam.domain.model.MaterialType
 import app.veshinantam.domain.model.MissedWorkBehavior
 import app.veshinantam.domain.model.ScheduleKind
@@ -68,8 +69,12 @@ class BackupService(
             if (bytes.size > MAX_BACKUP_BYTES) throw BackupException("The backup file is too large.")
             bytes.toString(Charsets.UTF_8)
         } ?: throw BackupException("The selected backup file could not be opened.")
-        val payload = PortableBackupJson.decode(text)
-        validate(payload)
+        val decoded = PortableBackupJson.decode(text)
+        validate(decoded)
+        val payload = decoded.copy(tasks = decoded.tasks.repairOraysaReviews(decoded.schedules))
+        if (payload.tasks.groupBy { it.scheduleId }.values.any { tasks -> tasks.map { it.stableKey }.distinct().size != tasks.size }) {
+            throw BackupException("The backup contains duplicate task identities.")
+        }
         dao.replaceAllData(payload.schedules, payload.exclusions, payload.tasks, payload.goals)
         savePreferences(payload.preferences)
         return BackupSummary(payload.schedules.size, payload.tasks.size)
@@ -112,9 +117,6 @@ class BackupService(
         }
         if (payload.tasks.map { it.id }.let { it.any(String::isBlank) || it.distinct().size != it.size }) {
             throw BackupException("The backup contains invalid or duplicate task IDs.")
-        }
-        if (payload.tasks.groupBy { it.scheduleId }.values.any { tasks -> tasks.map { it.stableKey }.distinct().size != tasks.size }) {
-            throw BackupException("The backup contains duplicate task identities.")
         }
         if (payload.exclusions.distinctBy { it.scheduleId to it.date }.size != payload.exclusions.size ||
             payload.goals.map { it.kind }.distinct().size != payload.goals.size
