@@ -1,0 +1,34 @@
+name: Publish signed Android 1.0.18
+on:
+  push:
+    branches: [release/android-1.0.18]
+    paths: ['release-1.0.18/manifest.txt']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify and publish Android 1.0.18
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=VeShinantam-1.0.18-35-release.apk
+          source_commit=24e4a212eba6b03ff41c4b0ac6705c593a25d2dd
+          cd release-1.0.18
+          while read -r blob; do
+            [[ "$blob" =~ ^[a-f0-9]{40}$ ]]
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/git/blobs/$blob" >> "$apk"
+          done < manifest.txt
+          sha256sum --check "$apk.sha256"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
+          gh release create v1.0.18 "$apk" "$apk.sha256" --target "$source_commit" --title 'VeShinantam 1.0.18' --notes 'Enter any positive number of days in Printable schedule or use a preset. Compact PDF rows and smaller margins fit more learning and chazarah tasks on each page. Long references wrap, and checkboxes and bilingual text are preserved.'
+          gh release view v1.0.18 --json tagName,isDraft,assets --jq '{tagName,isDraft,assets:[.assets[] | {name,size,digest}]}'
+          gh release download v1.0.18 --dir verify
+          cd verify
+          sha256sum --check "$apk.sha256"
