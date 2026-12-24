@@ -124,6 +124,10 @@ import app.veshinantam.shared.SharedProgressMilestoneKind
 import app.veshinantam.shared.SharedProgressTask
 import app.veshinantam.shared.SharedSavedGoal
 import app.veshinantam.shared.ScheduleLearningFilter
+import app.veshinantam.shared.parsePrintDays
+import app.veshinantam.shared.printDayPresets
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import app.veshinantam.shared.scheduleLearningCounts
 import app.veshinantam.shared.scheduleLearningFilter
 import app.veshinantam.shared.preset.SharedPresetCatalog
@@ -1020,30 +1024,43 @@ private fun PrintableScheduleDialog(
     onPrint: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var dayCount by remember { mutableStateOf(30) }
+    var dayText by remember { mutableStateOf("30") }
+    val dayCount = parsePrintDays(dayText)
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Print, null, tint = DeepBlue) },
         title = { Text(if (hebrew) "סדר להדפסה" else "Printable schedule", color = DeepBlue) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     if (hebrew) "הדפסת משימות הלימוד והחזרה הקרובות ובאיחור מסדרים פעילים, עם תיבת סימון לכל משימה."
                     else "Print upcoming and overdue learning and chazarah tasks from active schedules, with a checkbox for each task.",
                     color = MutedInk,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    PrintableScheduleDayCounts.forEach { count ->
+                    printDayPresets.forEach { count ->
                         FilterChip(
                             selected = dayCount == count,
-                            onClick = { dayCount = count },
+                            onClick = { dayText = count.toString() },
                             label = { Text(if (hebrew) "$count ימים" else "$count days") },
                         )
                     }
                 }
+                OutlinedTextField(
+                    value = dayText,
+                    onValueChange = { dayText = it },
+                    label = { Text(if (hebrew) "מספר ימים" else "Number of days") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    isError = dayCount == null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (dayCount == null) {
+                    Text(if (hebrew) "יש להזין מספר שלם גדול מאפס." else "Enter a whole number of at least 1.", color = MaterialTheme.colorScheme.error)
+                }
             }
         },
-        confirmButton = { Button(onClick = { onPrint(dayCount) }) { Text(if (hebrew) "הדפסה / PDF" else "Print / PDF") } },
+        confirmButton = { Button(enabled = dayCount != null, onClick = { dayCount?.let(onPrint) }) { Text(if (hebrew) "הדפסה / PDF" else "Print / PDF") } },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text(if (hebrew) "ביטול" else "Cancel") } },
     )
 }

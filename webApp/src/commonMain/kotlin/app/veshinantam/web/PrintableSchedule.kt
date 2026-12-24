@@ -2,8 +2,6 @@ package app.veshinantam.web
 
 import app.veshinantam.shared.IsoDate
 
-val PrintableScheduleDayCounts = listOf(7, 14, 30, 60, 90)
-
 data class PrintableScheduleRow(
     val date: String,
     val scheduleName: String,
@@ -20,9 +18,12 @@ data class PrintableSchedule(
 )
 
 fun buildPrintableSchedule(state: WebAppState, startDate: String, dayCount: Int): PrintableSchedule {
-    require(dayCount in PrintableScheduleDayCounts)
+    require(dayCount > 0)
     val start = requireNotNull(IsoDate.parse(startDate))
-    val end = start.plusDays(dayCount - 1)
+    // Skip complete Gregorian cycles so large inputs cannot block the browser.
+    val days = dayCount - 1
+    val cycles = days / 146_097
+    val end = start.copy(year = start.year + cycles * 400).plusDays(days % 146_097)
     val firstDate = start.toString()
     val lastDate = end.toString()
     val scheduleOrder = state.schedules.withIndex().associate { it.value.id to it.index }
@@ -30,7 +31,7 @@ fun buildPrintableSchedule(state: WebAppState, startDate: String, dayCount: Int)
     val rows = state.tasks
         .asSequence()
         .filter { task ->
-            task.scheduleId in activeSchedules && task.dueDate <= lastDate &&
+            task.scheduleId in activeSchedules && (end.year > 9999 || task.dueDate <= lastDate) &&
                 (task.dueDate >= firstDate || !task.completed)
         }
         .sortedWith(compareBy<StoredTask>(

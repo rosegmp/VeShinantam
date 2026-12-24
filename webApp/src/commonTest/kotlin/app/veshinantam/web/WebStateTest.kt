@@ -1,6 +1,8 @@
 package app.veshinantam.web
 
 import app.veshinantam.shared.CanonicalDataValidator
+import app.veshinantam.shared.parsePrintDays
+import kotlin.test.assertFailsWith
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -205,6 +207,20 @@ class WebStateTest {
     }
 
     @Test
+    fun customPrintDaysIncludeTodayAndRejectInvalidInput() {
+        val state = WebAppState()
+        assertEquals(10, parsePrintDays("10"))
+        for (input in listOf("", "-1", "0", "1.5", "2147483648")) {
+            assertEquals(null, parsePrintDays(input))
+        }
+        assertEquals(today, buildPrintableSchedule(state, today, 1).endDate)
+        assertEquals("2026-09-23", buildPrintableSchedule(state, today, 10).endDate)
+        assertEquals("2027-09-13", buildPrintableSchedule(state, today, 365).endDate)
+        assertEquals("2426-09-14", buildPrintableSchedule(state, today, 146_098).endDate)
+        assertFailsWith<IllegalArgumentException> { buildPrintableSchedule(state, today, 0) }
+    }
+
+    @Test
     fun printableScheduleMatchesAndroidRangeAndActiveScheduleRules() {
         val state = WebAppState(
             schedules = listOf(
@@ -226,6 +242,8 @@ class WebStateTest {
             sefarimLanguage = "BOTH",
         )
 
+        assertEquals(4, buildPrintableSchedule(state, today, 1).rows.size)
+        assertEquals(6, buildPrintableSchedule(state, today, 8).rows.size)
         val printable = buildPrintableSchedule(state, today, 7)
 
         assertEquals("2026-09-20", printable.endDate)

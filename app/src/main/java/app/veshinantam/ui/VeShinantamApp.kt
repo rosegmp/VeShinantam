@@ -185,6 +185,8 @@ import app.veshinantam.domain.material.PresetCatalog
 import app.veshinantam.domain.material.MonthlyTehillim
 import app.veshinantam.shared.preset.SharedPresetCatalog
 import app.veshinantam.shared.ScheduleLearningFilter
+import app.veshinantam.shared.parsePrintDays
+import app.veshinantam.shared.printDayPresets
 import app.veshinantam.shared.scheduleLearningCounts
 import app.veshinantam.shared.scheduleLearningFilter
 import app.veshinantam.shared.text.SefariaReferenceMapper
@@ -750,7 +752,8 @@ private fun SettingsDialog(
     var choosingTime by remember { mutableStateOf(false) }
     var confirmingRestore by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(SettingsPage.HOME) }
-    var printDayCount by remember { mutableStateOf(30) }
+    var dayText by remember { mutableStateOf("30") }
+    val dayCount = parsePrintDays(dayText)
     var automaticPresetUpdates by remember(presetUpdateState.automaticUpdates) { mutableStateOf(presetUpdateState.automaticUpdates) }
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val formattedTime = remember(hour, minute, locale) {
@@ -1004,15 +1007,31 @@ private fun SettingsDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                PrintableScheduleService.ALLOWED_DAY_COUNTS.forEach { count ->
+                                printDayPresets.forEach { count ->
                                     FilterChip(
-                                        selected = printDayCount == count,
-                                        onClick = { printDayCount = count },
+                                        selected = dayCount == count,
+                                        onClick = { dayText = count.toString() },
                                         label = { Text(stringResource(R.string.print_day_count, count)) },
                                     )
                                 }
                             }
-                            OutlinedButton(onClick = { onPrintRequested(printDayCount) }, modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = dayText,
+                                onValueChange = { dayText = it },
+                                label = { Text(stringResource(R.string.print_days_label)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                isError = dayCount == null,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (dayCount == null) {
+                                Text(stringResource(R.string.print_days_error), color = MaterialTheme.colorScheme.error)
+                            }
+                            OutlinedButton(
+                                enabled = dayCount != null,
+                                onClick = { dayCount?.let(onPrintRequested) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
                                 Text(stringResource(R.string.create_pdf))
                             }
                             printNotice?.let { notice ->

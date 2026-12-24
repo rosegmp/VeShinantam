@@ -291,6 +291,8 @@
     <string name="restore_failed">The file could not be restored. It may be damaged, incomplete, or from a newer app version. Nothing was changed.</string>
     <string name="printable_schedule">Printable schedule</string>
     <string name="printable_schedule_explanation">Create a PDF of upcoming and overdue learning and chazarah tasks from active schedules, with a checkbox for each task.</string>
+    <string name="print_days_label">Number of days</string>
+    <string name="print_days_error">Enter a whole number of at least 1.</string>
     <string name="print_day_count">%1$d days</string>
     <string name="create_pdf">Create PDF</string>
     <string name="print_pdf_complete">PDF saved: %1$d tasks on %2$d pages.</string>

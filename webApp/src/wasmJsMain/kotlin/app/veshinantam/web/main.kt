@@ -77,22 +77,22 @@ private class LocalBrowserStore : BrowserStore {
         val groupedRows = printable.rows.groupBy { it.date }.entries.joinToString("") { (date, rows) ->
             """<section class="day"><h2>${escapeHtml(printDateLabel(date, state))}</h2>${rows.joinToString("") { row ->
                 val checkbox = if (row.completed) """<span class="box completed">✓</span>""" else """<span class="box"></span>"""
-                """<div class="task">$checkbox<div><strong>${escapeHtml(row.scheduleName)} — ${escapeHtml(row.taskType)}</strong><br><span>${escapeHtml(row.reference)}</span></div></div>"""
+                """<div class="task">$checkbox<div><strong>${escapeHtml(row.scheduleName)} — ${escapeHtml(row.taskType)}</strong> · <bdi>${escapeHtml(row.reference)}</bdi></div></div>"""
             }}</section>"""
         }
         val content = groupedRows.ifEmpty {
             "<p class=\"empty\">${if (hebrew) "אין משימות לימוד או חזרה פעילות בטווח תאריכים זה." else "No active learning or chazarah tasks are scheduled in this date range."}</p>"
         }
         val html = """<!doctype html><html lang="${if (hebrew) "he" else "en"}" dir="${if (hebrew) "rtl" else "ltr"}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
-            @page { size: A4; margin: 16mm 15mm 18mm; }
+            @page { size: A4; margin: 10mm 11mm 12mm; }
             * { box-sizing: border-box; }
             body { margin: 0; color: #23262a; font-family: "Noto Sans Hebrew", Arial, sans-serif; font-size: 10.5pt; }
-            header { border-bottom: 2px solid #c9992e; margin-bottom: 14px; padding-bottom: 10px; }
-            h1 { color: #153b5b; font-size: 22pt; margin: 0 0 4px; }
+            header { border-bottom: 2px solid #c9992e; margin-bottom: 7px; padding-bottom: 5px; }
+            h1 { color: #153b5b; font-size: 17pt; margin: 0 0 4px; }
             .range { color: #5c6269; font-size: 9.5pt; }
-            .day { margin: 0 0 12px; }
-            h2 { background: #f9f1db; border-radius: 5px; break-after: avoid; color: #153b5b; font-size: 11.5pt; margin: 0; padding: 6px 9px; }
-            .task { align-items: flex-start; border-bottom: 1px solid #dcded0; display: flex; gap: 9px; min-height: 42px; padding: 8px 2px; break-inside: avoid; }
+            .day { margin: 0 0 5px; }
+            h2 { background: #f9f1db; border-radius: 5px; break-after: avoid; color: #153b5b; font-size: 11.5pt; margin: 0; padding: 3px 7px; }
+            .task { align-items: flex-start; border-bottom: 1px solid #dcded0; display: flex; gap: 7px; overflow-wrap: anywhere; padding: 4px 2px; break-inside: avoid; }
             .box { align-items: center; border: 1.5px solid #153b5b; color: #153b5b; display: inline-flex; flex: 0 0 15px; font-size: 13px; font-weight: bold; height: 15px; justify-content: center; line-height: 1; margin-top: 2px; width: 15px; }
             .empty { color: #5c6269; }
             @media screen { body { margin: 24px auto; max-width: 180mm; padding: 0 8px; } }

@@ -10,6 +10,19 @@ import org.junit.Test
 
 class PrintableScheduleRulesTest {
     @Test
+    fun `custom print ranges include today and cross year boundaries`() {
+        val start = LocalDate.parse("2026-12-24")
+        assertEquals(start, PrintableScheduleRules.endDate(start, 1))
+        assertEquals(LocalDate.parse("2027-01-02"), PrintableScheduleRules.endDate(start, 10))
+        assertEquals(LocalDate.parse("2027-12-23"), PrintableScheduleRules.endDate(start, 365))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `empty print range is invalid`() {
+        PrintableScheduleRules.endDate(LocalDate.parse("2026-12-24"), 0)
+    }
+
+    @Test
     fun `selected day count includes today as first day`() {
         assertEquals(
             LocalDate.parse("2026-10-07"),

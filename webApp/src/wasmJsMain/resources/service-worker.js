@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'veshinantam-web-';
-const CACHE = 'veshinantam-web-v49';
+const CACHE = 'veshinantam-web-v50';
 const PRECACHE = [
   './',
   './index.html',

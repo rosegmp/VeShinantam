@@ -34,7 +34,6 @@ class PrintableScheduleService(
     private val dao: ScheduleDao,
 ) {
     suspend fun write(uri: Uri, startDate: LocalDate, dayCount: Int): PrintableScheduleSummary {
-        require(dayCount in ALLOWED_DAY_COUNTS)
         val endDate = PrintableScheduleRules.endDate(startDate, dayCount)
         val tasks = dao.getPrintableTasks(startDate, endDate)
         val settings = LanguageSettings(context)
@@ -54,10 +53,6 @@ class PrintableScheduleService(
             document.close()
         }
         return PrintableScheduleSummary(dayCount, tasks.size, renderer.pageCount)
-    }
-
-    companion object {
-        val ALLOWED_DAY_COUNTS = listOf(7, 14, 30, 60, 90)
     }
 }
 
@@ -109,7 +104,7 @@ internal class SchedulePdfRenderer(
             color = GOLD
             strokeWidth = 2f
         })
-        y += 20f
+        y += 12f
     }
 
     private fun finishPage() {
@@ -135,10 +130,10 @@ internal class SchedulePdfRenderer(
 
     private fun drawDateHeader(date: LocalDate) {
         val paint = Paint().apply { color = PALE_GOLD }
-        canvas.drawRoundRect(LEFT_MARGIN, y, PAGE_WIDTH - RIGHT_MARGIN, y + DATE_HEADER_HEIGHT - 6f, 6f, 6f, paint)
-        y += 8f
-        drawText(displayDate(date), 12f, NAVY, true, CONTENT_WIDTH - 16f, horizontalInset = 8f)
-        y += 4f
+        canvas.drawRoundRect(LEFT_MARGIN, y, PAGE_WIDTH - RIGHT_MARGIN, y + DATE_HEADER_HEIGHT, 3f, 3f, paint)
+        y += 3f
+        drawText(displayDate(date), 11f, NAVY, true, CONTENT_WIDTH - 16f, horizontalInset = 8f, advance = false)
+        y += DATE_HEADER_HEIGHT - 3f
     }
 
     private fun drawTask(task: TodayTaskRow, overdue: Boolean) {
@@ -146,7 +141,7 @@ internal class SchedulePdfRenderer(
         val rowHeight = taskRowHeight(layout)
         ensureSpace(rowHeight)
         val boxLeft = if (isRtl) PAGE_WIDTH - RIGHT_MARGIN - CHECKBOX_SIZE else LEFT_MARGIN
-        canvas.drawRect(boxLeft, y + 9f, boxLeft + CHECKBOX_SIZE, y + 9f + CHECKBOX_SIZE, Paint().apply {
+        canvas.drawRect(boxLeft, y + 4f, boxLeft + CHECKBOX_SIZE, y + 4f + CHECKBOX_SIZE, Paint().apply {
             color = NAVY
             style = Paint.Style.STROKE
             strokeWidth = 1.4f
@@ -159,23 +154,23 @@ internal class SchedulePdfRenderer(
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
             }
-            val top = y + 9f
+            val top = y + 4f
             canvas.drawLine(boxLeft + 3f, top + 7.5f, boxLeft + 6.2f, top + 11f, markPaint)
             canvas.drawLine(boxLeft + 6.2f, top + 11f, boxLeft + 12.5f, top + 4f, markPaint)
         }
         val textLeft = if (isRtl) LEFT_MARGIN else LEFT_MARGIN + CHECKBOX_SIZE + 10f
         canvas.save()
-        canvas.translate(textLeft, y + 3f)
+        canvas.translate(textLeft, y + 5f)
         layout.draw(canvas)
         canvas.restore()
         y += rowHeight
-        canvas.drawLine(LEFT_MARGIN, y - 3f, PAGE_WIDTH - RIGHT_MARGIN, y - 3f, Paint().apply {
+        canvas.drawLine(LEFT_MARGIN, y, PAGE_WIDTH - RIGHT_MARGIN, y, Paint().apply {
             color = DIVIDER
             strokeWidth = 0.6f
         })
     }
 
-    private fun taskRowHeight(layout: StaticLayout): Float = maxOf(ROW_HEIGHT, layout.height + 12f)
+    private fun taskRowHeight(layout: StaticLayout): Float = maxOf(ROW_HEIGHT, layout.height + 9f)
 
     private fun taskLayout(task: TodayTaskRow, overdue: Boolean): StaticLayout {
         val scheduleName = PrintableScheduleRules.scheduleName(task, language)
@@ -186,7 +181,7 @@ internal class SchedulePdfRenderer(
             },
         )
         val reference = SefarimDisplay.label(task.labelEnglish, task.labelHebrew, sefarimLanguage, language)
-        val text = "$scheduleName - $type\n$reference"
+        val text = "$scheduleName - $type  ·  $reference"
         return StaticLayout.Builder.obtain(text, 0, text.length, textPaint(10.5f, TEXT, false), (CONTENT_WIDTH - CHECKBOX_SIZE - 10f).toInt())
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
             .setTextDirection(if (isRtl) TextDirectionHeuristics.RTL else TextDirectionHeuristics.LTR)
@@ -235,16 +230,16 @@ internal class SchedulePdfRenderer(
     private companion object {
         const val PAGE_WIDTH = 595
         const val PAGE_HEIGHT = 842
-        const val LEFT_MARGIN = 42f
-        const val RIGHT_MARGIN = 42f
-        const val TOP_MARGIN = 38f
-        const val BOTTOM_MARGIN = 45f
+        const val LEFT_MARGIN = 32f
+        const val RIGHT_MARGIN = 32f
+        const val TOP_MARGIN = 28f
+        const val BOTTOM_MARGIN = 36f
         const val CONTENT_WIDTH = PAGE_WIDTH - LEFT_MARGIN - RIGHT_MARGIN
-        const val TITLE_SIZE = 22f
+        const val TITLE_SIZE = 17f
         const val BODY_SIZE = 11f
         const val SMALL_SIZE = 9f
-        const val DATE_HEADER_HEIGHT = 30f
-        const val ROW_HEIGHT = 48f
+        const val DATE_HEADER_HEIGHT = 21f
+        const val ROW_HEIGHT = 23f
         const val CHECKBOX_SIZE = 15f
         val NAVY = Color.rgb(21, 59, 91)
         val GOLD = Color.rgb(201, 153, 46)
